@@ -116,6 +116,7 @@ dmypy.json
 
 # raw data folder
 tar_gz/
+noaa.db
 
 # pycharm
 .idea/
