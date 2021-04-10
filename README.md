@@ -72,53 +72,35 @@
                );  
   ```
 
-#### 简单使用示例
-1. 检索气象站id为99999954777的所有历史数据，该气象站id未提供经纬度信息。
+#### 常用功能
+1. 检索气象站id为`99999954777`的所有历史数据，该气象站id未提供经纬度信息。
     ```python
-   from noaa import NOAA
-   app = NOAA()
-   
+    from noaa import NOAA
+    app = NOAA()
+    df = app.fetch_station_data('99999954777', start_date='2005-06-07', end_date='2005-11-30')
+    print(df)
     ```
+   `start_date`和`end_date`可以留空或设置为`None`，表示不限制气象数据的起始日期或结束日期，
+   函数的返回值为pandas.DataFrame类型数据。
+   
+1. 检索气象站的地理位置信息，部分气象站无数据，将会返回空字典。
+    ```python
+    from noaa import NOAA
+    app = NOAA()
+    location = app.fetch_station_data('A5125600451')
+    print(location)
+    ```
+
 1. 检索我国甘肃省所有气象站在2019年全年的观测数据。
    ```python
    from noaa import NOAA
+   app = NOAA()
+   df = app.fetch_chinese_data('甘肃', start_date='2002-10-04', end_date=None)
+   df.to_csv('gansu.csv', index=False)
    ```
+   函数的第一个参数取值为`None`可以拿到全国的数据。
 
-#### 高级应用
-前文所描述内容专供直接拿了数据就跑的老铁。如果想要更新数据集或者是对源代码比较感兴趣的老铁，可以仔细看看我的源代码。
-下面提供了一个简单的路线图，大概描述了一下各个函数各自实现的功能，随便改改就能实现自己的需求了。
-当然了，欢迎提Issues，有功夫我会更新源代码的。
-
-- toolbox.BaiduMap.get_location(lat, lng)
-  
-   使用百度地图API的逆地理信息服务获取所提供经纬度的地理位置信息，`lat`为纬度，`lng`为经度。
-
-- toolbox.extract_tar(file_path)
-
-   解压缩tar.gz文件，使用tar.gz文件的文件名新建文件夹，将压缩文件中的所有文件解压到该文件夹当中。
-  `file_path`为压缩包文件的路径。
-  
-- noaa.NOAA._download_tar_gz(url)
-
-    下载单个tar.gz压缩包文件，`url`为压缩包文件的URL。
-
-- noaa.NOAA.fetch_raw_data(url)
-
-    url为tar.gz文件下载链接的汇总页，该函数从网页中抽取出所有下载链接并完成下载任务。
-  
-- noaa.NOAA._insert_single_csv(file_path)
-    
-    将单个csv文件中包含的所有数据插入到数据库当中
-  
-- noaa.NOAA.insert_raw_data()
-
-    将解压出来的所有csv文件都插入到数据库当中
-
-- noaa.NOAA.insert_station_info()
-
-    从数据库当中检索出所有气象站id，然后更新其地理信息
-
-- noaa.NOAA._insert_single_station(station_id)
-
-    拿着`station_id`去NOAA官网提供的API上检索它的经纬度信息，
-    然后使用百度地图API得到气象站的地理位置信息，最后把相关信息插入到数据库当中。
+#### 更多说明
+前文所描述内容专供直接拿了数据就跑的老铁。
+如果想要更新数据集或者是对源代码比较感兴趣的老铁，可以仔细看看我的源代码。
+欢迎随时提Issues，有功夫我会更新源代码的。

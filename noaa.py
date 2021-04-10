@@ -227,7 +227,86 @@ class NOAA:
         # 关闭数据库连接
         self.conn.close()
 
+    def fetch_station_data(self, station_id: str, start_date: str = None, end_date: str = None) -> pd.DataFrame:
+        """
+        从数据库当中获取某个站点的历史数据
+        :param station_id: 气象站点的id
+        :param start_date: 历史数据的起始日期，包括当天，留空表示无限制
+        :param end_date: 历史数据的结束日期，包括当天，留空表示无限制
+        :return: 返回以DataFrame格式存储的数据
+        """
+        # 首先拼接sql语句
+        if start_date is not None and end_date is not None:
+            sql_statement = 'SELECT * FROM data WHERE station = ' \
+                        f'"{station_id}" AND (date BETWEEN "{start_date}" AND "{end_date}");'
+        elif start_date is not None and end_date is None:
+            sql_statement = f'SELECT * FROM data WHERE station = "{station_id}" AND date > "{start_date}";'
+        elif start_date is None and end_date is not None:
+            sql_statement = f'SELECT * FROM data WHERE station = "{station_id}" AND date < "{end_date}";'
+        elif start_date is None and end_date is None:
+            sql_statement = f'SELECT * FROM data WHERE station = "{station_id}";'
 
-if __name__ == '__main__':
-    app = NOAA()
-    app.insert_station_info()
+        # 检索数据
+        df_list = []
+        data_rows = self.cursor.execute(sql_statement)
+        for row in data_rows:
+            df_list.append(row)
+
+        # 创建数据框并返回
+        return pd.DataFrame(df_list, columns=['STATION', 'DATE', 'TEMP', 'DEWP', 'SLP', 'STP', 'VISIB', 'WDSP',
+                                              'MXSPD', 'GUST', 'MAX', 'MIN', 'PRCP', 'SNDP', 'FRSHTT'])
+
+    def fetch_station_location(self, station_id: str) -> dict:
+        """
+        从数据库当中检索气象站的地理位置信息
+        :param station_id: 气象站的id
+        :return: 以字典格式存储的地理位置信息
+        """
+        # 构建sql语句
+        sql_statement = f'SELECT * FROM info WHERE station_id = "{station_id}"'
+
+        # 检索数据库
+        self.cursor.execute(sql_statement)
+        keys = ['station_id', 'name', 'latitude', 'longitude', 'country', 'province', 'city', 'district']
+        if info := self.cursor.fetchone():
+            return dict(zip(keys, info))
+        else:
+            return {}
+
+    def fetch_chinese_data(self, province: str = None, start_date: str = None, end_date: str = None) -> pd.DataFrame:
+        """
+        获取我国某个省份在特定时间区段内的数据
+        :param province: 省份名称，可以留空，表示获取全国所有历史数据
+        :param start_date: 开始时间，可以留空，表示不设限
+        :param end_date: 结束时间，可以留空，表示不设限
+        :return: 返回DataFrame格式的数据
+        """
+        # 获取符合条件的所有气象站id
+        if province:
+            sql_statement = f'SELECT station_id FROM info WHERE province LIKE "%{province}%";'
+        else:
+            sql_statement = 'SELECT station_id FROM info WHERE country = "中国";'
+        self.cursor.execute(sql_statement)
+        stations_list = [item[0] for item in self.cursor.fetchall()]
+
+        df_list = []
+        for station_id in stations_list:
+            print(f'正在尝试从数据库当中获取 {station_id} 的历史数据...')
+
+            # 根据时间限定条件重新构造SQL语句
+            df = self.fetch_station_data(station_id, start_date, end_date)
+
+            # 为数据框添加站点的基本信息：站点名、省份、地市、县区
+            station_info = self.fetch_station_location(station_id)
+            for key in ['name', 'province', 'city', 'district']:
+                df[key] = station_info[key]
+
+            # 调整列的顺序
+            df.columns = df.columns.str.lower()
+            df_columns = df.columns.tolist()
+            df = df[['name', 'station', 'date', 'province', 'city', 'district'] + df_columns[2:]]
+
+            # 把所有的数据框都串在一起
+            df_list.append(df)
+
+        return pd.concat(df_list)
