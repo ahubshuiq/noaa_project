@@ -4,13 +4,10 @@
 # @Email       : feng@dongfa.pro
 # @File        : toolbox.py
 # @Project     : noaa
-# @Description : 从NOAA上下载数据时需要用到的辅助函数
+# @Description : 辅助函数库
 import os
 import tarfile
 import requests
-import pandas as pd
-
-from config import BD_AK
 
 
 class BaiduMap:
@@ -29,7 +26,7 @@ class BaiduMap:
     def get_location(self, lat: float, lng: float) -> dict:
         """
         根据提供的经纬度坐标获取地理位置信息
-        :param lat: 维度
+        :param lat: 纬度
         :param lng: 经度
         :return:
         """
@@ -46,35 +43,6 @@ class BaiduMap:
         return {
            item: address[item] for item in ['country', 'province', 'city', 'district']
         }
-
-
-def parse_station(file_path: str = 'stations.csv') -> None:
-    """
-    处理气象站信息表
-    :param file_path: 从NOAA官网上下载下来的中国大陆气象站基本信息表
-    :return: 直接存盘，无需返回
-    """
-    # 将存储在磁盘上的气象站信息表读入到内存中
-    df = pd.read_csv(file_path)
-
-    # 筛选出其中的中国气象站
-    df = df[df.COUNTRY == 'CH']
-
-    # 依据其中的经纬度信息填充省市县
-    new_columns = ['province', 'city', 'district']
-    for item in new_columns:
-        df[item] = None
-
-    # 使用百度地图API提供的逆地理编码功能检索气象站所处的省市县
-    baidu_map_app = BaiduMap(BD_AK)
-    for index, value in df.iterrows():
-        location = baidu_map_app.get_location(value['LATITUDE'], value['LONGITUDE'])
-        df.loc[index, new_columns] = [location[item] for item in new_columns]
-
-    # 存盘
-    folder_name, file_name = os.path.split(file_path)
-    new_file_path = os.path.join(folder_name, 'parsed_' + file_name)
-    df.to_csv(new_file_path, index=False)
 
 
 def extract_tar(file_path: str) -> None:
@@ -100,8 +68,3 @@ def extract_tar(file_path: str) -> None:
 
     # 添加一条提示信息，防止自己以为电脑卡了
     print(f'文件 {file_path} 处理完毕！')
-
-if __name__ == '__main__':
-    extract_tar('tar_gz/1929.tar.gz')
-
-

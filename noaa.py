@@ -14,7 +14,7 @@ from lxml import etree
 import pandas as pd
 import requests
 
-from config import NOAA_ARCHIVE_URL, DOWNLOAD_FOLDER, DB_NAME, ERROR_LOG, BD_AK
+from config import NOAA_ARCHIVE_URL, DOWNLOAD_FOLDER, DB_NAME, BD_AK, NOAA_STATION_API
 from toolbox import extract_tar, BaiduMap
 
 
@@ -22,12 +22,16 @@ class NOAA:
     """
     下载、处理NOAA开放数据
     """
+
     def __init__(self):
         # 设置原始数据下载目录
         self.folder = DOWNLOAD_FOLDER
 
         # NOAA官方网站的地址
         self.noaa_archive_url = NOAA_ARCHIVE_URL
+
+        # NOAA获取站点信息的API地址
+        self.noaa_station_api = NOAA_STATION_API
 
         # 创建Session管理访问会话
         self.s = requests.Session()
@@ -38,11 +42,10 @@ class NOAA:
         # 创建新表，用来存储气象站的基本信息
         self.cursor.execute("""CREATE TABLE IF NOT EXISTS info 
                    (
-                       station_id         CHAR(12) NOT NULL,
+                       station_id CHAR(12) NOT NULL,
                        name       VARCHAR(50),
                        latitude   FLOAT,
                        longitude  FLOAT,
-                       elevation  FLOAT,
                        country    VARCHAR(20),
                        province   VARCHAR(20),
                        city       VARCHAR(20),
@@ -71,8 +74,7 @@ class NOAA:
                        PRIMARY KEY (station, date)
                    );""")
 
-        # 记录一些必要的错误信息
-        self.error_log = ERROR_LOG
+        self.baidu_api = None
 
     def _download_tar_gz(self, url) -> None:
         """
@@ -145,12 +147,10 @@ class NOAA:
         print(f'开始尝试将 {csv_path} 当中的所有数据插入到数据库当中......')
 
         # 将数据读入内存
-        try: # 有的csv文件存在一些问题，导致无法正常读取
+        try:  # 有的csv文件存在一些问题，导致无法正常读取
             df = pd.read_csv(csv_path, usecols=['STATION', 'DATE', 'TEMP', 'DEWP', 'SLP', 'STP', 'VISIB', 'WDSP',
                                                 'MXSPD', 'GUST', 'MAX', 'MIN', 'PRCP', 'SNDP', 'FRSHTT'])
-        except Exception as e:
-            with open(self.error_log, 'w+') as f:
-                f.write(f'{csv_path}, {str(e)}')
+        except:
             print(f'处理文件 {csv_path} 时出错，跳过该任务！')
             return
 
@@ -161,7 +161,7 @@ class NOAA:
         for item in df.loc[:, ['STATION', 'DATE', 'TEMP', 'DEWP', 'SLP',
                                'STP', 'VISIB', 'WDSP', 'MXSPD', 'GUST',
                                'MAX', 'MIN', 'PRCP', 'SNDP', 'FRSHTT']].itertuples(index=False):
-            item = [str(item[index]) if index != 1 else f'"{item[index]}"' for index in range(len(item))]
+            item = [f'"{item[index]}"' for index in range(len(item))]
             value += f"({', '.join(item)}),"
         sql_statement += value[:-1] + ';'
 
@@ -178,34 +178,56 @@ class NOAA:
         self.baidu_api = BaiduMap(BD_AK)
 
         # 获取数据库当中所有的站点id
-        ids = self.cursor.execute('SELECT DISTINCT station FROM data;')
+        ids = self.cursor.execute('SELECT DISTINCT data.station FROM data LEFT OUTER JOIN info ON data.station = '
+                                  'info.station_id WHERE info.station_id IS NULL ORDER BY data.station DESC;')
         for station in ids:
-            self._insert_single_csv(station)
+            self._insert_single_station(station[0])
 
-    def _insert_single_station(self, station_id: str):
+    def _insert_single_station(self, station_id: str) -> None:
         """
         插入单个站点的地理位置信息
         :param station_id: 气象站的id
         :return:
         """
-        # 如果该站点信息已存在，便不会更新
+        print(f'正在尝试联网获取站点 {station_id} 的经纬度信息...')
+        params = {
+            'stations': station_id,
+            'dataset': 'global-summary-of-the-day',
+            'limit': '1',
+        }
+        try:
+            resp = self.s.get(url=self.noaa_station_api, params=params).json()
+            info = {
+                'station_id': station_id,
+                'name': resp['results'][0]['stations'][0]['name'],
+                'latitude': resp['bounds']['bottomRight']['lat'],
+                'longitude': resp['bounds']['bottomRight']['lon'],
+            }
+        except:
+            print(f'获取站点 {station_id} 相关信息时出错！')
+            return
 
+        location = self.baidu_api.get_location(info['latitude'], info['longitude'])
+        info.update(location)
+
+        # 检索得到信息后，尝试插入到数据库当中
+        values = [f'"{v}"' for v in info.values()]
+        sql_statement = f'INSERT INTO info({", ".join(info.keys())}) VALUES({", ".join(values)});'
+
+        c = self.conn.cursor()
+        c.execute(sql_statement)
+        self.conn.commit()
+        print(f'站点 {station_id} 的相关信息已经成功插入到数据库当中！')
 
     def __del__(self):
         """
         类被回收时，做一些收尾工作
         :return:
         """
+        # 关闭数据库连接
         self.conn.close()
-
-    def test_db(self):
-        c = self.conn.cursor()
-        d = c.execute('SELECT  * from data;')
-        for row in d:
-            print(row)
 
 
 if __name__ == '__main__':
     app = NOAA()
-    # app.test_db()
-    app.parse_raw_data()
+    app.insert_station_info()
