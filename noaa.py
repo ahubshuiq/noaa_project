@@ -304,7 +304,8 @@ class NOAA:
             # 调整列的顺序
             df.columns = df.columns.str.lower()
             df_columns = df.columns.tolist()
-            df = df[['name', 'station', 'date', 'province', 'city', 'district'] + df_columns[2:]]
+            first_part_col = ['name', 'station', 'date', 'province', 'city', 'district']
+            df = df[first_part_col + [item for item in df_columns if item not in first_part_col]]
 
             # 把所有的数据框都串在一起
             df_list.append(df)
