@@ -31,7 +31,7 @@
    
    <font color=#FF0000>温馨提示：压缩包比较大，切割成了若干个卷，下载的时候要把所有的卷都下载下来哈。</font>
    
-1. 使用老铁们学到的SQL语句尽情地探索该数据库文件吧（基于SQLite）。
+1. 使用老铁们学到的SQL语句尽情地探索该数据库文件吧（基于SQLite），推荐大家使用[Navicat](https://www.navicat.com.cn/)。
 
 #### 数据库表结构
 数据库包含有两个表，名别是命名为`info`的站点信息表和命名为`data`的数据表，两个表的表结构概括如下：
@@ -87,7 +87,7 @@
     ```python
     from noaa import NOAA
     app = NOAA()
-    location = app.fetch_station_data('A5125600451')
+    location = app.fetch_station_location('A5125600451')
     print(location)
     ```
 
