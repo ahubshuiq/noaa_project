@@ -23,7 +23,7 @@
    ```bash
    pip install -r requirements.txt
    ```
-1. 受限于gitee的5G存储上限，我无法将数据库文件直接放在仓库当中，所以需要从百度网盘上下载我处理好的db文件。
+1. 处理好的db文件。
     ```
    链接：https://pan.baidu.com/s/1Svf7vA2h0VvzpWj6s1o-mQ 
    提取码：1htq
@@ -31,7 +31,6 @@
    
    <font color=#FF0000>温馨提示：压缩包比较大，切割成了若干个卷，下载的时候要把所有的卷都下载下来哈。</font>
    
-1. 使用老铁们学到的SQL语句尽情地探索该数据库文件吧（基于SQLite），推荐大家使用[Navicat](https://www.navicat.com.cn/)。
 
 #### 数据库表结构
 数据库包含有两个表，名别是命名为`info`的站点信息表和命名为`data`的数据表，两个表的表结构概括如下：
@@ -100,5 +99,3 @@
    ```
    函数的第一个参数取值为`None`可以拿到全国的数据。
 
-#### 更多说明
-老铁们可以在[我的知乎](https://zhuanlan.zhihu.com/p/362808034)上查阅到有关NOAA的更多说明。
