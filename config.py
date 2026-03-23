@@ -7,7 +7,7 @@
 # @Description : 所有会用得上的常量
 
 # 使用百度地图API的逆地理编码需要的AK
-BD_AK = r'Your Baidu Map AK!!!!'
+BD_AK = r'T0i5FQbuOX0w0nbrbC1dxAnRuPT7lasb'
 
 # NOAA数据打包下载的URL
 NOAA_ARCHIVE_URL = 'https://www.ncei.noaa.gov/data/global-summary-of-the-day/archive/'
